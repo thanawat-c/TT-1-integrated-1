@@ -1,0 +1,73 @@
+services:
+  database:
+    image: 'mysql:latest'
+    container_name: database
+    restart: always
+    ports:
+      - '3306:3306'
+    networks:
+      - backend_network
+    environment:
+      - TZ=Asia/Bangkok
+      - MYSQL_DATABASE=integrated
+      - MYSQL_USER=tt1
+      - MYSQL_PASSWORD=change-me-db-password
+      - MYSQL_ROOT_PASSWORD=mypassword
+    volumes:
+      - ./database/data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./database/my.cnf:/etc/my.cnf
+
+  backend:
+    build: ./backend
+    container_name: backend
+    restart: always
+    ports:
+      - '8080:8080'
+    networks:
+      - backend_network
+      - frontend_network
+    depends_on:
+      - database
+    environment:
+      - DB_HOST=database
+      - DB_PORT=3306
+      - DB_NAME=integrated
+      - DB_USER=tt1
+      - DB_PASS=change-me-db-password
+      - MAIL_USERNAME=your-email@gmail.com
+      - MAIL_PASSWORD=your-gmail-app-password
+      - JWT_SECRET=change-me-in-production-jwt-secret
+      - FRONTEND_URL=http://intproj24.sit.kmutt.ac.th/tt1
+      - COOKIE_DOMAIN=intproj24.sit.kmutt.ac.th
+      - COOKIE_SECURE=true
+    volumes:
+      - ./uploads:/app/uploads
+      
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    depends_on:
+      - backend
+    networks:
+      - frontend_network
+
+  proxy:
+    image: 'nginx:alpine'
+    container_name: proxy
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./proxy/proxy.conf:/etc/nginx/conf.d/proxy.conf
+      - ./certs/fullchain.pem:/etc/nginx/certs/fullchain.pem:ro
+      - ./certs/privkey.pem:/etc/nginx/certs/privkey.pem:ro
+      - ./certs/dhparam-2048.pem:/etc/nginx/certs/dhparam-2048.pem:ro
+    depends_on:
+      - frontend
+    networks:
+      - frontend_network
+
+networks:
+  backend_network:
+  frontend_network:
